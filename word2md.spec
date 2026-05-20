@@ -11,7 +11,8 @@ block_cipher = None
 pymupdf_datas = collect_data_files("fitz")
 
 # Collect stylesheet
-datas = [(str(Path(__file__).parent / "gui" / "styles.qss"), "gui")]
+import os
+datas = [(os.path.join(SPECPATH, "gui", "styles.qss"), "gui")]
 datas.extend(pymupdf_datas)
 
 # Hidden imports for libraries that use dynamic loading
