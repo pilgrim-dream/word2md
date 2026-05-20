@@ -5,61 +5,59 @@ import fitz  # PyMuPDF
 
 from .image_handler import extract_images_from_pdf
 
-# Font-size multiplier over body text to consider something a heading
 HEADING_SIZE_RATIO = 1.18
-# Max words in a line before it can't be a heading
 HEADING_MAX_WORDS = 18
+HEADING_SCORE_THRESHOLD = 3
 
 
 def convert_pdf(file_path: str) -> str:
-    """Convert a PDF file to Markdown."""
     doc = fitz.open(file_path)
     image_uris = extract_images_from_pdf(doc)
     md_lines: list[str] = []
 
     for page in doc:
-        # ---- 1. Detect tables (conservative validation) ----
-        raw_tables = page.find_tables()
+        # ---- 1. Table detection: lines_strategy only (visible borders) ----
+        # Prefer precision over recall — only detect tables with actual borders
+        raw_tables = page.find_tables(strategy="lines")
         valid_tables = []
         table_rects = []
 
         for tbl in raw_tables:
-            tbl_md, bbox = _validate_and_convert_table(tbl)
+            tbl_md = _validate_and_convert_table(tbl)
             if tbl_md:
                 valid_tables.append(tbl_md)
-                table_rects.append(bbox)
+                table_rects.append(tbl.bbox)
 
-        # ---- 2. Collect text blocks outside tables ----
+        # ---- 2. Collect text/image blocks outside tables ----
         blocks = page.get_text("dict")["blocks"]
         text_blocks = []
+
         page_images = []
         for img_info in page.get_images(full=True):
             if image_uris:
                 page_images.append(image_uris.pop(0))
 
         for block in blocks:
-            if block["type"] == 1:  # Image
+            if block["type"] == 1:
                 if page_images:
                     text_blocks.append(("img", page_images.pop(0), block["bbox"]))
                 continue
             if block["type"] != 0:
                 continue
-            block_bbox = block["bbox"]
-            if any(_rects_overlap(block_bbox, tb) for tb in table_rects):
+            if any(_rects_overlap(block["bbox"], tb) for tb in table_rects):
                 continue
-            text_blocks.append(("text", block, block_bbox))
+            text_blocks.append(("text", block, block["bbox"]))
 
-        # ---- 3. Compute body font size from non-table text only ----
-        all_text_sizes = _collect_block_sizes(text_blocks)
-        body_size = _compute_body_font_size(all_text_sizes) if all_text_sizes else 12.0
+        # ---- 3. Body font size from non-table text ----
+        all_sizes = _collect_block_sizes(text_blocks)
+        body_size = _compute_body_font_size(all_sizes) if all_sizes else 12.0
 
-        # ---- 4. Output page content ----
-        md_lines.append("")
-
-        # Identify which blocks to render as headings
+        # ---- 4. Heading detection ----
         heading_indices = _find_headings(text_blocks, body_size)
 
-        # Render text blocks
+        # ---- 5. Render page ----
+        md_lines.append("")
+
         for i, item in enumerate(text_blocks):
             if item[0] == "img":
                 md_lines.append(f"![image]({item[1]})\n")
@@ -71,7 +69,6 @@ def convert_pdf(file_path: str) -> str:
             if block_md:
                 md_lines.append(block_md)
 
-        # Render validated tables
         for tbl_md in valid_tables:
             md_lines.append("")
             md_lines.append(tbl_md)
@@ -82,29 +79,22 @@ def convert_pdf(file_path: str) -> str:
 
 
 # ---------------------------------------------------------------------------
-# Table detection & validation
+# Table validation
 # ---------------------------------------------------------------------------
 
-def _validate_and_convert_table(table) -> tuple[str | None, tuple | None]:
-    """Convert a PyMuPDF table to Markdown if it passes validation.
-
-    Returns (markdown_string, bbox) or (None, None) if not a valid table.
-    """
+def _validate_and_convert_table(table) -> str | None:
     cells = table.extract()
     if not cells:
-        return None, None
+        return None
 
-    # Must have at least 2 rows (header + data) and 2 columns
     if len(cells) < 2 or len(cells[0]) < 2:
-        return None, None
+        return None
 
-    # All rows must have the same column count
     col_count = len(cells[0])
     for row in cells:
         if len(row) != col_count:
-            return None, None
+            return None
 
-    # Clean cells
     cleaned = []
     for row in cells:
         cleaned_row = [_clean_cell(cell) for cell in row]
@@ -112,9 +102,9 @@ def _validate_and_convert_table(table) -> tuple[str | None, tuple | None]:
             cleaned.append(cleaned_row)
 
     if len(cleaned) < 2:
-        return None, None
+        return None
 
-    # Reject if most cells are very long (suggests prose, not a table)
+    # Reject tables where cells contain long prose
     long_cell_count = 0
     total_cell_count = 0
     for row in cleaned:
@@ -123,24 +113,22 @@ def _validate_and_convert_table(table) -> tuple[str | None, tuple | None]:
                 long_cell_count += 1
             total_cell_count += 1
     if total_cell_count > 0 and long_cell_count / total_cell_count > 0.4:
-        return None, None
+        return None
 
-    # Build Markdown table
     lines = []
     for ri, row in enumerate(cleaned):
         lines.append("| " + " | ".join(row) + " |")
         if ri == 0:
             lines.append("| " + " | ".join("---" for _ in row) + " |")
 
-    return "\n".join(lines), table.bbox
+    return "\n".join(lines)
 
 
 # ---------------------------------------------------------------------------
-# Heading detection
+# Heading detection (scoring-based)
 # ---------------------------------------------------------------------------
 
 def _collect_block_sizes(text_blocks: list) -> list[float]:
-    """Collect font sizes from non-image blocks."""
     sizes = []
     for kind, block, _ in text_blocks:
         if kind != "text":
@@ -152,23 +140,17 @@ def _collect_block_sizes(text_blocks: list) -> list[float]:
 
 
 def _find_headings(text_blocks: list, body_size: float) -> set[int]:
-    """Identify which text block indices are headings.
-
-    Uses: font size relative to body text, bold weight, line length, and
-    whether the text looks like a heading (short, no trailing punctuation).
-    """
     headings = set()
     heading_min_size = body_size * HEADING_SIZE_RATIO
 
     for i, item in enumerate(text_blocks):
         if item[0] != "text":
             continue
-        _, block, _ = item
+        _, block, bbox = item
         lines = block.get("lines", [])
         if not lines:
             continue
 
-        # Merge all spans in the block
         spans = []
         for line in lines:
             spans.extend(line.get("spans", []))
@@ -184,36 +166,35 @@ def _find_headings(text_blocks: list, body_size: float) -> set[int]:
         avg_size = sum(s["size"] for s in spans) / len(spans)
         max_size = max(s["size"] for s in spans)
         has_bold = any("bold" in s.get("font", "").lower() for s in spans)
-        ends_with_punct = full_text.rstrip().endswith((".", "。", ",", "，", ";", "；", ":", "："))
+        ends_with_punct = full_text.rstrip().endswith(
+            (".", "。", ",", "，", ";", "；", ":", "：")
+        )
 
-        # Scoring system for heading likelihood
         score = 0
 
-        # Size bonus: significantly larger than body
+        # Large font relative to body text
         if avg_size >= heading_min_size:
             score += 2
         if max_size >= body_size * 1.35:
             score += 2
 
-        # Bold is a strong heading signal
+        # Bold weight
         if has_bold:
             score += 2
 
-        # Headings are usually short
+        # Short text
         if word_count <= HEADING_MAX_WORDS:
             score += 1
         if word_count <= 8:
             score += 2
+        if word_count <= 4:
+            score += 1
 
         # Headings rarely end with punctuation
         if not ends_with_punct:
             score += 1
 
-        # Very short text with large font = almost certainly a heading
-        if word_count <= 5 and avg_size >= heading_min_size:
-            score += 2
-
-        if score >= 5:
+        if score >= HEADING_SCORE_THRESHOLD and (avg_size >= heading_min_size or has_bold):
             headings.add(i)
 
     return headings
