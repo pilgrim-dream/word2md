@@ -4,7 +4,7 @@ QMainWindow {
 }
 
 QWidget {
-    font-family: "PingFang SC", "Helvetica Neue", "Segoe UI", sans-serif;
+    font-family: "PingFang SC", "Helvetica Neue", sans-serif;
     font-size: 14px;
     color: #cdd6f4;
 }
