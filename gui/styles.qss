@@ -1,0 +1,197 @@
+/* ===== Global ===== */
+QMainWindow {
+    background-color: #1e1e2e;
+}
+
+QWidget {
+    font-family: "Segoe UI", "PingFang SC", "Helvetica Neue", sans-serif;
+    font-size: 14px;
+    color: #cdd6f4;
+}
+
+/* ===== Drop Zone ===== */
+#dropZone {
+    background-color: #313244;
+    border: 2px dashed #6c7086;
+    border-radius: 16px;
+    padding: 36px;
+}
+
+#dropZone:hover {
+    border-color: #89b4fa;
+    background-color: #363a4f;
+}
+
+#dropZone[dragOver="true"] {
+    border-color: #a6e3a1;
+    background-color: #3a4a3a;
+}
+
+#dropLabel {
+    font-size: 18px;
+    color: #a6adc8;
+}
+
+#dropSubLabel {
+    font-size: 13px;
+    color: #6c7086;
+}
+
+/* ===== File Info ===== */
+#fileInfoFrame {
+    background-color: #313244;
+    border-radius: 10px;
+    padding: 12px 16px;
+}
+
+#fileNameLabel {
+    font-size: 15px;
+    font-weight: bold;
+    color: #cdd6f4;
+}
+
+#fileMetaLabel {
+    font-size: 12px;
+    color: #a6adc8;
+}
+
+/* ===== Buttons ===== */
+QPushButton {
+    border: none;
+    border-radius: 8px;
+    padding: 10px 24px;
+    font-size: 14px;
+    font-weight: 600;
+    background-color: #45475a;
+    color: #cdd6f4;
+}
+
+QPushButton:hover {
+    background-color: #585b70;
+}
+
+QPushButton:pressed {
+    background-color: #6c7086;
+}
+
+QPushButton:disabled {
+    background-color: #313244;
+    color: #585b70;
+}
+
+#convertBtn {
+    background-color: #89b4fa;
+    color: #1e1e2e;
+}
+
+#convertBtn:hover {
+    background-color: #74c7ec;
+}
+
+#convertBtn:pressed {
+    background-color: #89dceb;
+}
+
+#saveBtn {
+    background-color: #a6e3a1;
+    color: #1e1e2e;
+}
+
+#saveBtn:hover {
+    background-color: #94e2d5;
+}
+
+#copyBtn {
+    background-color: #f9e2af;
+    color: #1e1e2e;
+}
+
+#copyBtn:hover {
+    background-color: #f5c2e7;
+}
+
+#selectBtn {
+    background-color: #cba6f7;
+    color: #1e1e2e;
+}
+
+#selectBtn:hover {
+    background-color: #b4befe;
+}
+
+/* ===== Progress Bar ===== */
+QProgressBar {
+    border: none;
+    border-radius: 5px;
+    background-color: #313244;
+    height: 6px;
+    text-align: center;
+    font-size: 0px;
+}
+
+QProgressBar::chunk {
+    background-color: #89b4fa;
+    border-radius: 5px;
+}
+
+/* ===== Preview (QTextEdit) ===== */
+QTextEdit {
+    background-color: #11111b;
+    border: 1px solid #45475a;
+    border-radius: 10px;
+    padding: 14px;
+    font-family: "Cascadia Code", "Fira Code", "JetBrains Mono", "Consolas", monospace;
+    font-size: 13px;
+    color: #cdd6f4;
+    selection-background-color: #89b4fa;
+    selection-color: #1e1e2e;
+}
+
+QTextEdit:focus {
+    border-color: #89b4fa;
+}
+
+/* ===== Scrollbar ===== */
+QScrollBar:vertical {
+    background: transparent;
+    width: 8px;
+    margin: 0;
+}
+
+QScrollBar::handle:vertical {
+    background: #45475a;
+    border-radius: 4px;
+    min-height: 30px;
+}
+
+QScrollBar::handle:vertical:hover {
+    background: #585b70;
+}
+
+QScrollBar::add-line:vertical,
+QScrollBar::sub-line:vertical {
+    height: 0;
+}
+
+QScrollBar::add-page:vertical,
+QScrollBar::sub-page:vertical {
+    background: none;
+}
+
+/* ===== Status Bar ===== */
+QStatusBar {
+    background-color: #181825;
+    color: #a6adc8;
+    font-size: 12px;
+    border-top: 1px solid #313244;
+}
+
+/* ===== Tooltips ===== */
+QToolTip {
+    background-color: #45475a;
+    color: #cdd6f4;
+    border: 1px solid #585b70;
+    border-radius: 4px;
+    padding: 4px 8px;
+    font-size: 12px;
+}
