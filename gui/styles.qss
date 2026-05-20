@@ -4,7 +4,7 @@ QMainWindow {
 }
 
 QWidget {
-    font-family: "Segoe UI", "PingFang SC", "Helvetica Neue", sans-serif;
+    font-family: "PingFang SC", "Helvetica Neue", "Segoe UI", sans-serif;
     font-size: 14px;
     color: #cdd6f4;
 }
@@ -140,7 +140,7 @@ QTextEdit {
     border: 1px solid #45475a;
     border-radius: 10px;
     padding: 14px;
-    font-family: "Cascadia Code", "Fira Code", "JetBrains Mono", "Consolas", monospace;
+    font-family: "SF Mono", "Cascadia Code", "Fira Code", "JetBrains Mono", "Consolas", monospace;
     font-size: 13px;
     color: #cdd6f4;
     selection-background-color: #89b4fa;
